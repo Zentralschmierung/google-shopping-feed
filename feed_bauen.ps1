@@ -45,7 +45,7 @@ function Get-Pfad($id) {
   $p -join ' > '
 }
 
-$kopf = 'id','title','description','link','image_link','additional_image_link','availability','price','brand','mpn','identifier_exists','condition','shipping_weight','product_type'
+$kopf = 'id','title','description','link','image_link','additional_image_link','availability','price','brand','mpn','identifier_exists','condition','shipping_weight','product_type','custom_label_4'
 $zeilen = New-Object System.Collections.Generic.List[string]
 $zeilen.Add(($kopf -join "`t"))
 $ersatzGewicht = 0; $n = 0; $weg = @{ preis = 0; bild = 0; versteckt = 0 }
@@ -92,7 +92,8 @@ foreach ($p in $alle) {
     $(if ($mpn) { 'yes' } else { 'no' }),
     'new',
     $gewicht,
-    $typ
+    $typ,
+    ('Stand ' + (Get-Date -Format 'yyyy-MM-dd'))   # zwingt Facebook, jede Zeile neu zu übernehmen
   )
   $zeilen.Add(($werte -join "`t")); $n++
 }
