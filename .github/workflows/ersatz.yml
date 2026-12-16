@@ -1,10 +1,10 @@
-# Ersatz für den PC: Hat der PC (Aufgabe "Google-Produktliste hochladen", 23:30) heute keine
+# Ersatz für den PC: Hat der PC (Aufgabe "Google-Produktliste hochladen", 10:00) heute keine
 # neue google_feed.tsv hochgeladen, baut GitHub sie selbst und meldet das per Issue (E-Mail an Andreas).
 name: Ersatz Google-Produktliste
 
 on:
   schedule:
-    - cron: '50 22 * * *'   # 23:50 Winterzeit / 00:50 Sommerzeit (Berlin)
+    - cron: '30 9 * * *'    # 10:30 Winterzeit / 11:30 Sommerzeit (Berlin); PC lädt um 10:00 hoch
   workflow_dispatch:         # von Hand startbar (Knopf "Run workflow")
 
 permissions:
