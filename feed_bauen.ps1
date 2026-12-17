@@ -45,7 +45,7 @@ function Get-Pfad($id) {
   $p -join ' > '
 }
 
-$kopf = 'id','title','description','link','image_link','additional_image_link','availability','price','brand','mpn','identifier_exists','condition','shipping_weight','product_type','custom_label_4'
+$kopf = 'id','title','description','link','image_link','additional_image_link','availability','price','brand','mpn','identifier_exists','condition','shipping_weight','product_type','custom_label_0','custom_label_1','custom_label_2','custom_label_4'
 $stand = Get-Date -Format 'yyyy-MM-dd HH:mm'   # je Lauf neu -> Facebook übernimmt jede Zeile
 $zeilen = New-Object System.Collections.Generic.List[string]
 $zeilen.Add(($kopf -join "`t"))
@@ -82,6 +82,8 @@ foreach ($p in $alle) {
   }
   $kid = if ($p.defaultCategoryId -and $gueltig -contains $p.defaultCategoryId) { $p.defaultCategoryId } else { $gueltig[0] }
   $typ = Get-Sauber (Get-Pfad $kid) 750
+  # Rubrik-Ebenen 1-3 einzeln (seit 17.12.2026): Facebook/WhatsApp-Sammlungen filtern exakt darauf
+  $eb = @((Get-Pfad $kid) -split ' > ') + @('', '', '')
 
   $werte = @(
     [string]$p.id,
@@ -98,6 +100,9 @@ foreach ($p in $alle) {
     'new',
     $gewicht,
     $typ,
+    (Get-Sauber $eb[0] 100),
+    (Get-Sauber $eb[1] 100),
+    (Get-Sauber $eb[2] 100),
     ('Stand ' + $stand)   # zwingt Facebook, jede Zeile neu zu übernehmen
   )
   $zeilen.Add(($werte -join "`t")); $n++
