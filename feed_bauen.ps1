@@ -49,9 +49,13 @@ $kopf = 'id','title','description','link','image_link','additional_image_link','
 $stand = Get-Date -Format 'yyyy-MM-dd HH:mm'   # je Lauf neu -> Facebook übernimmt jede Zeile
 $zeilen = New-Object System.Collections.Generic.List[string]
 $zeilen.Add(($kopf -join "`t"))
-$ersatzGewicht = 0; $n = 0; $weg = @{ preis = 0; bild = 0; versteckt = 0 }
+$ersatzGewicht = 0; $n = 0; $weg = @{ preis = 0; bild = 0; versteckt = 0; ausgeschlossen = 0 }
+$AUSSCHLUSS = '^(Noch nicht fertig|KFG Kundensonderausf|Kundenrabatte)'   # Kundenrabatte = interne Rubriken
 foreach ($p in $alle) {
   if (-not (@($p.categoryIds) | ? { $_ -ne $VERSTECKT })) { $weg.versteckt++; continue }
+  # Seit 17.12.2026 (Andreas): Rubriken „Noch nicht fertig“ und „KFG Kundensonderausführungen“ nicht an Google/Facebook
+  $gueltig = @($p.categoryIds | ? { $_ -ne $VERSTECKT -and (Get-Pfad $_) -notmatch $AUSSCHLUSS })
+  if (-not $gueltig) { $weg.ausgeschlossen++; continue }
   if (-not $p.price -or $p.price -le 0) { $weg.preis++; continue }
   if (-not $p.imageUrl) { $weg.bild++; continue }
 
@@ -76,7 +80,7 @@ foreach ($p in $alle) {
     $gewicht = if ($istPumpe) { '12000 g' } else { '1000 g' }
     $ersatzGewicht++
   }
-  $kid = if ($p.defaultCategoryId -and $p.defaultCategoryId -ne $VERSTECKT) { $p.defaultCategoryId } else { @($p.categoryIds | ? { $_ -ne $VERSTECKT })[0] }
+  $kid = if ($p.defaultCategoryId -and $gueltig -contains $p.defaultCategoryId) { $p.defaultCategoryId } else { $gueltig[0] }
   $typ = Get-Sauber (Get-Pfad $kid) 750
 
   $werte = @(
@@ -99,4 +103,4 @@ foreach ($p in $alle) {
   $zeilen.Add(($werte -join "`t")); $n++
 }
 [IO.File]::WriteAllLines($Ziel, $zeilen, (New-Object Text.UTF8Encoding($false)))
-"Produkte im Feed: $n · ohne Preis: $($weg.preis) · ohne Bild: $($weg.bild) · nur versteckt: $($weg.versteckt) · Ersatzgewicht: $ersatzGewicht · Datei: $Ziel"
+"Produkte im Feed: $n · ohne Preis: $($weg.preis) · ohne Bild: $($weg.bild) · nur versteckt: $($weg.versteckt) · ausgeschlossen: $($weg.ausgeschlossen) · Ersatzgewicht: $ersatzGewicht · Datei: $Ziel"
