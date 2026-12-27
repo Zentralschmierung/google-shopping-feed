@@ -5,7 +5,7 @@ param([string]$Ziel = (Join-Path $PSScriptRoot 'google_feed.tsv'))
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $inv = [Globalization.CultureInfo]::InvariantCulture
-$ecwidToken = if ($env:ECWID_TOKEN) { $env:ECWID_TOKEN } else { (Get-Content 'D:\Claude_ai\ecwid_token.txt' -Raw) }   # GitHub: Secret ECWID_TOKEN
+$ecwidToken = if ($env:ECWID_TOKEN) { $env:ECWID_TOKEN } else { . 'D:\IONOS HiDrive\Claude_ai\ecwid_key.ps1' | Out-Null; Get-EcwidToken 6>$null }   # GitHub: Secret ECWID_TOKEN
 $eh  = @{ Authorization = "Bearer $($ecwidToken.Trim())" }
 $api = 'https://app.ecwid.com/api/v3/88980555'
 $MWST = 1.19
@@ -45,7 +45,28 @@ function Get-Pfad($id) {
   $p -join ' > '
 }
 
-$kopf = 'id','title','description','link','image_link','additional_image_link','availability','price','brand','mpn','identifier_exists','condition','shipping_weight','product_type','custom_label_0','custom_label_1','custom_label_2','custom_label_4'
+# Google-Produktkategorie (seit 27.12.2026, Andreas „ja“): sonst ordnet Google z. B. Verteiler als „Metallschmierstoffe“ ein.
+# IDs aus https://www.google.com/basepages/producttype/taxonomy-with-ids.de-DE.txt – erste passende Regel (Rubrikpfad) gewinnt.
+$GOOGLE_KAT = @(
+  @('Fettkartuschen',                                         1753),    # Heimwerkerbedarf > Baumaterial > Schmiermittel
+  @('Schutzkappe für',                                        2909),    # … Rohrverbindungsstücke > Rohrkappen & -verschlüsse
+  @('Dichtringe',                                             6732),    # … Rohrverbindungsstücke > Dichtungen & O-Ringe
+  @('Befestigungsmaterial|Rohrschellen',                      2634),    # … Rohrverbindungsstücke > Rohrschellen
+  @('Elektrokabel|Stecker, Sicherung',                        503729),  # Heimwerkerbedarf > Elektrobedarf > Kabelanschlüsse & Steckverbinder
+  @('Kolbendetektoren|Näherungssensoren|Steuergeräte',        7261),    # Wirtschaft & Industrie > Automatisierungskomponenten
+  @('Überdruckventile|Druckbegrenzungsventile|Rückschlagventil', 2466), # … Rohrverbindungsstücke > Ventile
+  @('Hochdruckleitungen|Kunststoffrohre|Schlauchleitung',     6770),    # Heimwerkerbedarf > Bauzubehör > Schmierschläuche
+  @('Verschraubungen|Rohrstutzen|Schraubhülsen|Verlängerungen|Verbindungstechnik|Anschlussstecker und Adapter|Schmiernippel', 2710),  # … Rohranschlüsse & Reduzierstücke
+  @('Verteiler|Nippelblöcke|Verteilerleisten',                1470),    # Wirtschaft & Industrie > Herstellung
+  @('Pumpe|Schmierstoffgeber|Befüllung|Füllgerät',            500096),  # Heimwerkerbedarf > Metallpumpen (engl. Hardware > Pumps)
+  @('Leitungsmaterial|Fettfilter|Hochdruckkupplung|Zubehör',  1810)     # Heimwerkerbedarf > … > Rohrverbindungsstücke & -halterungen
+)
+function Get-GoogleKat([string]$pfad) {
+  foreach ($r in $GOOGLE_KAT) { if ($pfad -match $r[0]) { return [string]$r[1] } }
+  '1470'   # Rest: Wirtschaft & Industrie > Herstellung
+}
+
+$kopf = 'id','title','description','link','image_link','additional_image_link','availability','price','brand','mpn','identifier_exists','condition','shipping_weight','google_product_category','product_type','custom_label_0','custom_label_1','custom_label_2','custom_label_4'
 $stand = Get-Date -Format 'yyyy-MM-dd HH:mm'   # je Lauf neu -> Facebook übernimmt jede Zeile
 $zeilen = New-Object System.Collections.Generic.List[string]
 $zeilen.Add(($kopf -join "`t"))
@@ -99,6 +120,7 @@ foreach ($p in $alle) {
     $(if ($mpn) { 'yes' } else { 'no' }),
     'new',
     $gewicht,
+    (Get-GoogleKat (Get-Pfad $kid)),
     $typ,
     (Get-Sauber $eb[0] 100),
     (Get-Sauber $eb[1] 100),
