@@ -91,6 +91,7 @@ foreach ($p in $alle) {
   # Block Vergleichsnummern (div.wf-nummern, nummern_schreiben.ps1): hinten angehängt, wird nie durch die 1500 Zeichen abgeschnitten
   $nummern = ''; $m = [regex]::Match([string]$p.description, '(?s)(<div class="wf-nummern">)?\s*<p><strong>Vergleichsnummern:.*?</ul>\s*(</div>)?')
   if ($m.Success) { $nummern = (Get-Text ($m.Value -replace '</li>\s*<li>', ' · ')) }
+  if ($marke -in 'autosen', 'ifm' -and $nummern -match "$($marke):\s*([A-Z]{2,3}\d{2,4}[A-Z]?)") { $mpn = $Matches[1] }   # zugekaufte Kabel/Stecker: Herstellernummer passend zur Marke (29.12.2026)
   $besch = Get-Text $(if ($m.Success) { ([string]$p.description).Remove($m.Index, $m.Length) } else { $p.description })
   if ($besch.Length -lt 30) { $besch = (Get-Text $p.seoDescription) }
   if ($besch.Length -lt 30) { $besch = "$($p.name) – Ersatzteil für Zentralschmieranlagen von W. H. Fischer Zentralschmiertechnik, Duisburg." }
