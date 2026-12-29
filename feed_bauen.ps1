@@ -80,14 +80,18 @@ foreach ($p in $alle) {
   if (-not $p.price -or $p.price -le 0) { $weg.preis++; continue }
   if (-not $p.imageUrl) { $weg.bild++; continue }
 
-  $attr = @{}; foreach ($a in @($p.attributes)) { if ($a.value) { $attr[[string]$a.name] = [string]$a.value; if ($a.id -eq $MARKE_ID) { $attr['__marke'] = [string]$a.value } } }
+  $attr = @{}; foreach ($a in @($p.attributes)) { if ($a.value) { if ($a.show -ne 'NOTSHOW') { $attr[[string]$a.name] = [string]$a.value };   # seit 29.12.2026: versteckte Merkmale nie an Google
+    if ($a.id -eq $MARKE_ID) { $attr['__marke'] = [string]$a.value } } }
   $marke = if ($attr['__marke']) { $attr['__marke'] } else { 'W. H. Fischer' }
   if ($marke -match '(?i)beka|groeneveld') { $marke = 'Groeneveld-BEKA' }
   elseif ($marke -match '(?i)samoa') { $marke = 'Samoa-Hallbauer' }
   $mpn = ''; foreach ($m in $NR_MERKMALE) { if ($attr[$m]) { $mpn = $attr[$m]; break } }
   if (-not $mpn -and $p.sku) { $mpn = $p.sku }
 
-  $besch = Get-Text $p.description
+  # Block Vergleichsnummern (div.wf-nummern, nummern_schreiben.ps1): hinten angehängt, wird nie durch die 1500 Zeichen abgeschnitten
+  $nummern = ''; $m = [regex]::Match([string]$p.description, '(?s)(<div class="wf-nummern">)?\s*<p><strong>Vergleichsnummern:.*?</ul>\s*(</div>)?')
+  if ($m.Success) { $nummern = (Get-Text ($m.Value -replace '</li>\s*<li>', ' · ')) }
+  $besch = Get-Text $(if ($m.Success) { ([string]$p.description).Remove($m.Index, $m.Length) } else { $p.description })
   if ($besch.Length -lt 30) { $besch = (Get-Text $p.seoDescription) }
   if ($besch.Length -lt 30) { $besch = "$($p.name) – Ersatzteil für Zentralschmieranlagen von W. H. Fischer Zentralschmiertechnik, Duisburg." }
 
@@ -109,7 +113,7 @@ foreach ($p in $alle) {
   $werte = @(
     [string]$p.id,
     (Get-Sauber $p.name 150),
-    (Get-Sauber $besch 1500),
+    $(if ($nummern) { (Get-Sauber $besch ([Math]::Max(200, 1490 - $nummern.Length))) + ' ' + $nummern } else { Get-Sauber $besch 1500 }),
     [string]$p.url,
     [string]$p.imageUrl,
     $bilder,
