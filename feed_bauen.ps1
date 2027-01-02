@@ -66,7 +66,7 @@ function Get-GoogleKat([string]$pfad) {
   '1470'   # Rest: Wirtschaft & Industrie > Herstellung
 }
 
-$kopf = 'id','title','description','link','image_link','additional_image_link','availability','price','brand','mpn','identifier_exists','condition','shipping_weight','google_product_category','product_type','custom_label_0','custom_label_1','custom_label_2','custom_label_4'
+$kopf = 'id','title','description','link','image_link','additional_image_link','availability','price','brand','mpn','gtin','identifier_exists','condition','shipping_weight','google_product_category','product_type','custom_label_0','custom_label_1','custom_label_2','custom_label_4'
 $stand = Get-Date -Format 'yyyy-MM-dd HH:mm'   # je Lauf neu -> Facebook übernimmt jede Zeile
 $zeilen = New-Object System.Collections.Generic.List[string]
 $zeilen.Add(($kopf -join "`t"))
@@ -92,11 +92,16 @@ foreach ($p in $alle) {
   $nummern = ''; $m = [regex]::Match([string]$p.description, '(?s)(<div class="wf-nummern">)?\s*<p><strong>Vergleichsnummern:.*?</ul>\s*(</div>)?')
   if ($m.Success) { $nummern = (Get-Text ($m.Value -replace '</li>\s*<li>', ' · ')) }
   if ($marke -in 'autosen', 'ifm' -and $nummern -match "$($marke):\s*([A-Z]{2,3}\d{2,4}[A-Z]?)") { $mpn = $Matches[1] }   # zugekaufte Kabel/Stecker: Herstellernummer passend zur Marke (29.12.2026)
+  if ($marke -eq 'Hella' -and $p.description -match '\b\d[A-Z]{2} \d{3} \d{3}-\d{3}\b') { $mpn = $Matches[0] } elseif ($marke -in 'Mean Well', 'Lapp' -and $p.sku) { $mpn = [string]$p.sku }   # SKU = Herstellernummer
+  $gtin = [string](@($p.attributes | ? { $_.id -eq 171262830 -and $_.value -match '^\d{13}$' } | % { $_.value })[0])   # EAN je Stück, nur wenn im Shop hinterlegt
   $besch = Get-Text $(if ($m.Success) { ([string]$p.description).Remove($m.Index, $m.Length) } else { $p.description })
   if ($besch.Length -lt 30) { $besch = (Get-Text $p.seoDescription) }
   if ($besch.Length -lt 30) { $besch = "$($p.name) – Ersatzteil für Zentralschmieranlagen von W. H. Fischer Zentralschmiertechnik, Duisburg." }
 
-  $bilder = @($p.galleryImages | ? { $_.url } | Select -First 10 | % { $_.url }) -join ','
+  # Seit 02.01.2027: Ist das erste Shopbild ein Bild mit Beschriftung (Alt-Text enthält „Infobild“), bekommt Google das erste schlichte Bild
+  $haupt = [string]$p.imageUrl; $mi = @($p.media.images | Sort-Object orderBy)
+  if ($mi.Count -and [string]$mi[0].alt.main -match 'Infobild') { $e = @($mi | ? { [string]$_.alt.main -notmatch 'Infobild|QR-' })[0]; if ($e.image1500pxUrl) { $haupt = [string]$e.image1500pxUrl } }
+  $bilder = @($p.galleryImages | ? { $_.url -and $_.url -ne $haupt } | Select -First 10 | % { $_.url }) -join ','
   $verf = if ($p.unlimited -or $p.inStock) { 'in_stock' } else { 'out_of_stock' }
   $brutto = [math]::Round([double]$p.price * $MWST, 2, [MidpointRounding]::AwayFromZero)
   $gewicht = if ($p.weight -and $p.weight -ge 1) { ('{0} g' -f [math]::Round([double]$p.weight)) } else { '' }
@@ -116,12 +121,13 @@ foreach ($p in $alle) {
     (Get-Sauber $p.name 150),
     $(if ($nummern) { (Get-Sauber $besch ([Math]::Max(200, 1490 - $nummern.Length))) + ' ' + $nummern } else { Get-Sauber $besch 1500 }),
     [string]$p.url,
-    [string]$p.imageUrl,
+    $haupt,
     $bilder,
     $verf,
     ($brutto.ToString('0.00', $inv) + ' EUR'),
     (Get-Sauber $marke 70),
     (Get-Sauber $mpn 70),
+    $gtin,
     $(if ($mpn) { 'yes' } else { 'no' }),
     'new',
     $gewicht,
